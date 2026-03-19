@@ -1,0 +1,63 @@
+version: v1
+domain: valuation
+metrics:
+  - metric_code: risk_free_rate
+    metric_name: Risk Free Rate
+    unit: ratio
+  - metric_code: equity_risk_premium
+    metric_name: Equity Risk Premium
+    unit: ratio
+  - metric_code: beta
+    metric_name: Beta
+    unit: ratio
+  - metric_code: country_risk_premium
+    metric_name: Country Risk Premium
+    unit: ratio
+  - metric_code: cost_of_debt
+    metric_name: Cost of Debt
+    unit: ratio
+  - metric_code: after_tax_cost_of_debt
+    metric_name: After Tax Cost of Debt
+    unit: ratio
+  - metric_code: tax_rate
+    metric_name: Tax Rate
+    unit: ratio
+  - metric_code: wacc
+    metric_name: WACC
+    unit: ratio
+  - metric_code: terminal_growth_rate
+    metric_name: Terminal Growth Rate
+    unit: ratio
+  - metric_code: market_cap
+    metric_name: Market Capitalization
+    unit: currency
+  - metric_code: enterprise_value
+    metric_name: Enterprise Value
+    unit: currency
+  - metric_code: equity_value
+    metric_name: Equity Value
+    unit: currency
+  - metric_code: intrinsic_value_per_share
+    metric_name: Intrinsic Value per Share
+    unit: currency_per_share
+  - metric_code: pe
+    metric_name: P/E
+    unit: ratio
+  - metric_code: pb
+    metric_name: P/B
+    unit: ratio
+  - metric_code: pfcf
+    metric_name: P/FCF
+    unit: ratio
+  - metric_code: ev_ebitda
+    metric_name: EV / EBITDA
+    unit: ratio
+  - metric_code: ev_ebit
+    metric_name: EV / EBIT
+    unit: ratio
+  - metric_code: ev_revenue
+    metric_name: EV / Revenue
+    unit: ratio
+  - metric_code: ev_fcf
+    metric_name: EV / FCF
+    unit: ratio

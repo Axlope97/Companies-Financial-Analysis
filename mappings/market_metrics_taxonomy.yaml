@@ -1,0 +1,59 @@
+version: v1
+domain: market
+metrics:
+  - metric_code: moving_average_50
+    metric_name: 50 Session Moving Average
+    unit: price
+    lookback_sessions: 50
+  - metric_code: moving_average_100
+    metric_name: 100 Session Moving Average
+    unit: price
+    lookback_sessions: 100
+  - metric_code: moving_average_200
+    metric_name: 200 Session Moving Average
+    unit: price
+    lookback_sessions: 200
+  - metric_code: moving_average_500
+    metric_name: 500 Session Moving Average
+    unit: price
+    lookback_sessions: 500
+  - metric_code: moving_average_1000
+    metric_name: 1000 Session Moving Average
+    unit: price
+    lookback_sessions: 1000
+  - metric_code: return_1m
+    metric_name: 1 Month Return
+    unit: ratio
+  - metric_code: return_3m
+    metric_name: 3 Month Return
+    unit: ratio
+  - metric_code: return_6m
+    metric_name: 6 Month Return
+    unit: ratio
+  - metric_code: return_1y
+    metric_name: 1 Year Return
+    unit: ratio
+  - metric_code: return_3y
+    metric_name: 3 Year Return
+    unit: ratio
+  - metric_code: return_5y
+    metric_name: 5 Year Return
+    unit: ratio
+  - metric_code: volatility_30d
+    metric_name: 30 Day Historical Volatility
+    unit: ratio
+  - metric_code: volatility_90d
+    metric_name: 90 Day Historical Volatility
+    unit: ratio
+  - metric_code: relative_performance_1y
+    metric_name: Relative Performance vs Benchmark 1Y
+    unit: ratio
+  - metric_code: high_52w
+    metric_name: 52 Week High
+    unit: price
+  - metric_code: low_52w
+    metric_name: 52 Week Low
+    unit: price
+  - metric_code: market_cap
+    metric_name: Market Capitalization
+    unit: currency

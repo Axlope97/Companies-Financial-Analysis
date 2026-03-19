@@ -1,0 +1,117 @@
+version: v1
+domain: derived_financial
+metrics:
+  - metric_code: revenue_growth
+    metric_name: Revenue Growth
+    unit: ratio
+  - metric_code: revenue_cagr
+    metric_name: Revenue CAGR
+    unit: ratio
+  - metric_code: eps_growth
+    metric_name: EPS Growth
+    unit: ratio
+  - metric_code: eps_cagr
+    metric_name: EPS CAGR
+    unit: ratio
+  - metric_code: gross_margin
+    metric_name: Gross Margin
+    unit: ratio
+  - metric_code: ebitda_margin
+    metric_name: EBITDA Margin
+    unit: ratio
+  - metric_code: operating_margin
+    metric_name: Operating Margin
+    unit: ratio
+  - metric_code: net_margin
+    metric_name: Net Margin
+    unit: ratio
+  - metric_code: operating_cash_flow_margin
+    metric_name: Operating Cash Flow Margin
+    unit: ratio
+  - metric_code: fcf_margin
+    metric_name: FCF Margin
+    unit: ratio
+  - metric_code: cost_of_revenue_ratio
+    metric_name: Cost of Revenue Ratio
+    unit: ratio
+  - metric_code: sga_margin
+    metric_name: SG&A Margin
+    unit: ratio
+  - metric_code: rd_margin
+    metric_name: R&D Margin
+    unit: ratio
+  - metric_code: roa
+    metric_name: ROA
+    unit: ratio
+  - metric_code: roe
+    metric_name: ROE
+    unit: ratio
+  - metric_code: roic
+    metric_name: ROIC
+    unit: ratio
+  - metric_code: roce
+    metric_name: ROCE
+    unit: ratio
+  - metric_code: current_ratio
+    metric_name: Current Ratio
+    unit: ratio
+  - metric_code: cash_ratio
+    metric_name: Cash Ratio
+    unit: ratio
+  - metric_code: debt_to_equity
+    metric_name: Debt to Equity
+    unit: ratio
+  - metric_code: total_debt
+    metric_name: Total Debt
+    unit: currency
+  - metric_code: net_debt
+    metric_name: Net Debt
+    unit: currency
+  - metric_code: net_debt_to_ebitda
+    metric_name: Net Debt / EBITDA
+    unit: ratio
+  - metric_code: intangibles_ratio
+    metric_name: Intangibles Ratio
+    unit: ratio
+  - metric_code: net_working_capital
+    metric_name: Net Working Capital
+    unit: currency
+  - metric_code: delta_nwc
+    metric_name: Change in Net Working Capital
+    unit: currency
+  - metric_code: nopat
+    metric_name: NOPAT
+    unit: currency
+  - metric_code: free_cash_flow
+    metric_name: Free Cash Flow
+    unit: currency
+  - metric_code: fcf_to_net_income
+    metric_name: FCF / Net Income
+    unit: ratio
+  - metric_code: fcf_cagr
+    metric_name: FCF CAGR
+    unit: ratio
+  - metric_code: dividend_per_share
+    metric_name: Dividend per Share
+    unit: currency_per_share
+  - metric_code: payout_ratio
+    metric_name: Payout Ratio
+    unit: ratio
+  - metric_code: dividend_growth
+    metric_name: Dividend Growth
+    unit: ratio
+  - metric_code: dividend_cagr
+    metric_name: Dividend CAGR
+    unit: ratio
+  - metric_code: cash_conversion
+    metric_name: Cash Conversion
+    unit: ratio
+  - metric_code: capex_intensity
+    metric_name: Capex Intensity
+    unit: ratio
+  - metric_code: reinvestment_rate
+    metric_name: Reinvestment Rate
+    unit: ratio
+  - metric_code: incremental_operating_margin
+    metric_name: Incremental Operating Margin
+    unit: ratio

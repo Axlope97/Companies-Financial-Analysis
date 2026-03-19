@@ -1,0 +1,159 @@
+version: v1
+domain: reported_fundamental
+metrics:
+  - metric_code: revenue
+    metric_name: Revenue
+    statement_type: income_statement
+    aliases: [revenue, total revenue, net sales, sales, turnover]
+  - metric_code: cost_of_revenue
+    metric_name: Cost of Revenue
+    statement_type: income_statement
+    aliases: [cost of revenue, cost of sales]
+  - metric_code: gross_profit
+    metric_name: Gross Profit
+    statement_type: income_statement
+    aliases: [gross profit, gross income]
+  - metric_code: operating_income
+    metric_name: Operating Income
+    statement_type: income_statement
+    aliases: [operating income, operating profit]
+  - metric_code: ebit
+    metric_name: EBIT
+    statement_type: income_statement
+    aliases: [ebit, earnings before interest and taxes]
+  - metric_code: ebitda
+    metric_name: EBITDA
+    statement_type: income_statement
+    aliases: [ebitda]
+  - metric_code: interest_expense
+    metric_name: Interest Expense
+    statement_type: income_statement
+    aliases: [interest expense, finance costs]
+  - metric_code: income_before_tax
+    metric_name: Income Before Tax
+    statement_type: income_statement
+    aliases: [income before tax, pretax income, profit before tax]
+  - metric_code: tax_provision
+    metric_name: Tax Provision
+    statement_type: income_statement
+    aliases: [tax provision, income tax expense]
+  - metric_code: net_income
+    metric_name: Net Income
+    statement_type: income_statement
+    aliases: [net income, net profit, profit for the year]
+  - metric_code: diluted_eps
+    metric_name: Diluted EPS
+    statement_type: income_statement
+    aliases: [diluted eps, earnings per share diluted, basic and diluted]
+  - metric_code: weighted_avg_shares_diluted
+    metric_name: Weighted Average Shares Diluted
+    statement_type: income_statement
+    aliases: [weighted average shares diluted, diluted weighted average shares]
+  - metric_code: cash_and_equivalents
+    metric_name: Cash and Cash Equivalents
+    statement_type: balance_sheet
+    aliases: [cash and cash equivalents, cash, cash and bank balances other than time deposits]
+  - metric_code: short_term_investments
+    metric_name: Short Term Investments
+    statement_type: balance_sheet
+    aliases: [short term investments, marketable securities]
+  - metric_code: accounts_receivable
+    metric_name: Accounts Receivable
+    statement_type: balance_sheet
+    aliases: [accounts receivable, trade receivables]
+  - metric_code: inventory
+    metric_name: Inventory
+    statement_type: balance_sheet
+    aliases: [inventory, inventories]
+  - metric_code: other_current_assets
+    metric_name: Other Current Assets
+    statement_type: balance_sheet
+    aliases: [other current assets]
+  - metric_code: total_current_assets
+    metric_name: Total Current Assets
+    statement_type: balance_sheet
+    aliases: [total current assets]
+  - metric_code: ppe
+    metric_name: Property Plant and Equipment
+    statement_type: balance_sheet
+    aliases: [property plant and equipment, pp&e, property, plant and equipment]
+  - metric_code: goodwill
+    metric_name: Goodwill
+    statement_type: balance_sheet
+    aliases: [goodwill]
+  - metric_code: intangible_assets
+    metric_name: Intangible Assets
+    statement_type: balance_sheet
+    aliases: [intangible assets]
+  - metric_code: other_noncurrent_assets
+    metric_name: Other Noncurrent Assets
+    statement_type: balance_sheet
+    aliases: [other noncurrent assets, other non-current assets]
+  - metric_code: total_assets
+    metric_name: Total Assets
+    statement_type: balance_sheet
+    aliases: [total assets]
+  - metric_code: short_term_debt
+    metric_name: Short Term Debt
+    statement_type: balance_sheet
+    aliases: [short term debt, short-term borrowings, bank and other borrowings, guaranteed bonds and notes]
+  - metric_code: current_portion_lt_debt
+    metric_name: Current Portion of Long Term Debt
+    statement_type: balance_sheet
+    aliases: [current portion of long term debt, current maturities of long-term debt]
+  - metric_code: accounts_payable
+    metric_name: Accounts Payable
+    statement_type: balance_sheet
+    aliases: [accounts payable, trade payables, trade and bills payables]
+  - metric_code: other_current_liabilities
+    metric_name: Other Current Liabilities
+    statement_type: balance_sheet
+    aliases: [other current liabilities, other payables, accruals and contract liabilities]
+  - metric_code: total_current_liabilities
+    metric_name: Total Current Liabilities
+    statement_type: balance_sheet
+    aliases: [total current liabilities]
+  - metric_code: long_term_debt
+    metric_name: Long Term Debt
+    statement_type: balance_sheet
+    aliases: [long term debt, long-term debt, bank and other borrowings, guaranteed bonds and notes]
+  - metric_code: deferred_tax_liabilities
+    metric_name: Deferred Tax Liabilities
+    statement_type: balance_sheet
+    aliases: [deferred tax liabilities]
+  - metric_code: other_noncurrent_liabilities
+    metric_name: Other Noncurrent Liabilities
+    statement_type: balance_sheet
+    aliases: [other noncurrent liabilities, other non-current liabilities]
+  - metric_code: total_liabilities
+    metric_name: Total Liabilities
+    statement_type: balance_sheet
+    aliases: [total liabilities]
+  - metric_code: shareholders_equity
+    metric_name: Shareholders Equity
+    statement_type: balance_sheet
+    aliases: [shareholders equity, stockholders' equity, total equity]
+  - metric_code: operating_cash_flow
+    metric_name: Operating Cash Flow
+    statement_type: cash_flow_statement
+    aliases: [net cash provided by operating activities, operating cash flow, net cash flows from operating activities]
+  - metric_code: capital_expenditures
+    metric_name: Capital Expenditures
+    statement_type: cash_flow_statement
+    aliases: [capital expenditures, capex, purchases of property and equipment]
+  - metric_code: depreciation_amortization
+    metric_name: Depreciation and Amortization
+    statement_type: cash_flow_statement
+    aliases: [depreciation and amortization, depreciation, amortization]
+  - metric_code: acquisitions
+    metric_name: Acquisitions
+    statement_type: cash_flow_statement
+    aliases: [acquisitions, business acquisitions]
+  - metric_code: dividends_paid
+    metric_name: Dividends Paid
+    statement_type: cash_flow_statement
+    aliases: [dividends paid, cash dividends]
+  - metric_code: share_repurchases
+    metric_name: Share Repurchases
+    statement_type: cash_flow_statement
+    aliases: [share repurchases, repurchase of common stock, buybacks]

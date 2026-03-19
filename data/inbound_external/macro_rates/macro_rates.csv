@@ -1,0 +1,4 @@
+rate_id,country,region,as_of_date,rate_type,value,currency,tenor,source
+global_rf,,global,2026-03-19,risk_free_rate,0.035,USD,10Y,default_seed
+global_erp,,global,2026-03-19,equity_risk_premium,0.055,USD,,default_seed
+global_inf,,global,2026-03-19,inflation,0.02,USD,,default_seed
