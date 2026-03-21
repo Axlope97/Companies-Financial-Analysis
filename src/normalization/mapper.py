@@ -3,11 +3,13 @@ from __future__ import annotations
 import hashlib
 from pathlib import Path
 
+from src.core.config import RAW_DIR
 from src.core.config import CANONICAL_DIR
 from src.core.models import CanonicalFinancialRecord
 from src.core.models import DocumentManifest
 from src.core.models import ExtractedRecord
 from src.core.models import ReviewStatus
+from src.core.storage import read_csv_if_exists
 from src.core.storage import write_json
 from src.core.taxonomy import load_taxonomy
 
@@ -19,6 +21,12 @@ def normalize_records(
 ) -> list[CanonicalFinancialRecord]:
     manifest_lookup = {manifest.document_id: manifest for manifest in manifests}
     taxonomy = {item.metric_code: item for item in load_taxonomy("reported_fundamental")}
+    company_profiles = read_csv_if_exists(RAW_DIR / "external" / "company_profiles.csv")
+    currency_lookup = (
+        company_profiles.set_index("company_id")["reporting_currency"].replace("", None).dropna().to_dict()
+        if not company_profiles.empty and "reporting_currency" in company_profiles.columns
+        else {}
+    )
     staged_records: list[CanonicalFinancialRecord] = []
 
     for record in extracted_records:
@@ -41,7 +49,7 @@ def normalize_records(
                 reported_label=record.reported_label,
                 source_value=record.value,
                 normalized_value=record.value,
-                currency="RMB",
+                currency=currency_lookup.get(record.company_id, record.currency),
                 unit_scale=record.unit_scale,
                 source_file=manifest.source_file,
                 source_page=record.page_number,

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import re
 from collections import defaultdict
 from dataclasses import dataclass
@@ -25,9 +26,12 @@ NUMBER_PATTERN = re.compile(r"\(?[A-Z$€£HKRMB']*\d[\d,]*\.?\d*\)?")
 WHITESPACE_PATTERN = re.compile(r"\s+")
 PRIMARY_STATEMENT_TITLES = (
     "consolidated statement of profit or loss",
+    "consolidated income statement",
     "consolidated statement of financial position",
     "consolidated statement of cash flows",
+    "consolidated balance sheet",
 )
+EXTRACTOR_VERSION = "v12"
 
 
 @dataclass
@@ -40,6 +44,7 @@ class Candidate:
     statement_type: str
     page_text: str
     score: int
+    numeric_count: int
 
 
 def extract_documents(
@@ -49,20 +54,41 @@ def extract_documents(
 ) -> list[ExtractedRecord]:
     ensure_directory(output_dir)
     all_records: list[ExtractedRecord] = []
+    active_document_ids = {manifest.document_id for manifest in manifests}
 
     for manifest in manifests:
         document_path = inbound_dir / manifest.source_file
-        records = extract_document(document_path, manifest)
-        payload = [record.model_dump(mode="json") for record in records]
-        write_json(output_dir / f"{manifest.document_id}.json", payload)
+        record_path = output_dir / f"{manifest.document_id}.json"
+        meta_path = output_dir / f"{manifest.document_id}.meta.json"
+        if _can_reuse_cached_extraction(record_path, meta_path, manifest):
+            payload = read_json(record_path)
+            records = [ExtractedRecord.model_validate(item) for item in payload]
+        else:
+            records = extract_document(document_path, manifest)
+            payload = [record.model_dump(mode="json") for record in records]
+            write_json(record_path, payload)
+            write_json(
+                meta_path,
+                {
+                    "document_id": manifest.document_id,
+                    "extractor_version": EXTRACTOR_VERSION,
+                    "file_signature": manifest.metadata.get("file_signature"),
+                },
+            )
         all_records.extend(records)
 
     write_json(output_dir / "extracted_record_index.json", [r.model_dump(mode="json") for r in all_records])
+    for stale_path in output_dir.glob("*.json"):
+        if stale_path.name == "extracted_record_index.json":
+            continue
+        stem = stale_path.name.replace(".meta", "").replace(".json", "")
+        if stem not in active_document_ids:
+            stale_path.unlink()
     return all_records
 
 
 def extract_document(document_path: Path, manifest: DocumentManifest) -> list[ExtractedRecord]:
-    candidates = _scan_document(document_path)
+    candidates = _scan_document(document_path, manifest)
     return _choose_best_candidates(candidates, manifest)
 
 
@@ -71,23 +97,38 @@ def load_manifests(manifest_index_path: Path) -> list[DocumentManifest]:
     return [DocumentManifest.model_validate(item) for item in payload]
 
 
-def _scan_document(document_path: Path) -> list[Candidate]:
+def _scan_document(document_path: Path, manifest: DocumentManifest) -> list[Candidate]:
     metrics = load_taxonomy("reported_fundamental")
     candidates: list[Candidate] = []
+    active_statement_type: str | None = None
+    continuation_pages_remaining = 0
 
     with pdfplumber.open(document_path) as pdf:
         for index, page in enumerate(pdf.pages):
             page_number = index + 1
             text = page.extract_text() or ""
-            if not _is_primary_statement_page(text):
+            statement_type = _primary_statement_type(text, manifest)
+            if statement_type is not None:
+                active_statement_type = statement_type
+                continuation_pages_remaining = 1 if manifest.company_id == "ckh" and statement_type in {
+                    StatementType.BALANCE_SHEET.value,
+                    StatementType.CASH_FLOW_STATEMENT.value,
+                } else 0
+            elif (
+                manifest.company_id == "ckh"
+                and continuation_pages_remaining > 0
+                and active_statement_type is not None
+                and _is_statement_continuation_page(text)
+            ):
+                statement_type = active_statement_type
+                continuation_pages_remaining -= 1
+            else:
+                active_statement_type = None
+                continuation_pages_remaining = 0
                 continue
             lines = [line.strip() for line in text.splitlines() if line.strip()]
-            statement_type = _detect_statement_type(text)
             for line in lines:
                 normalized_line = _normalize_text(line)
-                parsed = _extract_numbers(line)
-                if len(parsed) < 2:
-                    continue
                 if _should_skip_line(normalized_line):
                     continue
                 best_match: tuple[MetricDefinition, str] | None = None
@@ -101,12 +142,17 @@ def _scan_document(document_path: Path) -> list[Candidate]:
                 if best_match is None:
                     continue
                 metric, matched_alias = best_match
+                parsed = _extract_metric_values(line, matched_alias)
+                if len(parsed) < 2:
+                    continue
                 score = 100
                 if metric.statement_type == statement_type:
                     score += 50
                 if normalized_line.startswith(matched_alias):
                     score += 10
                 score += _page_section_bonus(metric.metric_code, text)
+                if len(parsed) > 2:
+                    score -= min((len(parsed) - 2) * 15, 45)
                 candidates.append(
                     Candidate(
                         metric=metric,
@@ -117,6 +163,7 @@ def _scan_document(document_path: Path) -> list[Candidate]:
                         statement_type=statement_type,
                         page_text=text,
                         score=score,
+                        numeric_count=len(parsed),
                     )
                 )
     return candidates
@@ -144,7 +191,7 @@ def _choose_best_candidates(candidates: list[Candidate], manifest: DocumentManif
                 reported_label=best.raw_line,
                 value=value,
                 currency=manifest.currency,
-                unit_scale="thousands",
+                unit_scale=manifest.unit_scale,
                 page_number=best.page_number,
                 extraction_method=ExtractionMethod.TABLE,
                 confidence_score=min(best.score / 200, 0.99),
@@ -160,9 +207,13 @@ def _choose_best_candidates(candidates: list[Candidate], manifest: DocumentManif
 
 def _detect_statement_type(page_text: str) -> str:
     normalized = _normalize_text(page_text)
-    if "statement of profit or loss" in normalized or "comprehensive income" in normalized:
+    if (
+        "statement of profit or loss" in normalized
+        or "comprehensive income" in normalized
+        or "income statement" in normalized
+    ):
         return StatementType.INCOME_STATEMENT.value
-    if "statement of financial position" in normalized:
+    if "statement of financial position" in normalized or "balance sheet" in normalized:
         return StatementType.BALANCE_SHEET.value
     if "statement of cash flows" in normalized:
         return StatementType.CASH_FLOW_STATEMENT.value
@@ -179,10 +230,49 @@ def _label_matches(alias: str, normalized_line: str) -> bool:
     return normalized_line.startswith(alias) or f" {alias} " in f" {normalized_line} "
 
 
-def _is_primary_statement_page(page_text: str) -> bool:
-    top_lines = "\n".join(page_text.splitlines()[:8])
-    normalized = _normalize_text(top_lines)
-    return any(title in normalized for title in PRIMARY_STATEMENT_TITLES)
+def _primary_statement_type(page_text: str, manifest: DocumentManifest) -> str | None:
+    lines = [line.strip() for line in page_text.splitlines() if line.strip()]
+    if not lines:
+        return None
+    header_lines = [_normalize_text(line) for line in lines[:8]]
+    header_text = "\n".join(header_lines)
+    first_line = header_lines[0]
+    if "notes to the financial statements" in header_text:
+        return None
+    if manifest.company_id == "ckh":
+        if any(flag in header_text for flag in ("(continued)", "operating segment information", "reconciliation from")):
+            return None
+        if first_line == "consolidated income statement":
+            return StatementType.INCOME_STATEMENT.value
+        if first_line == "consolidated statement of financial position":
+            return StatementType.BALANCE_SHEET.value
+        if first_line == "consolidated statement of cash flows":
+            return StatementType.CASH_FLOW_STATEMENT.value
+        return None
+    return _detect_statement_type(header_text) if any(title in header_text for title in PRIMARY_STATEMENT_TITLES) else None
+
+
+def _is_statement_continuation_page(page_text: str) -> bool:
+    lines = [line.strip() for line in page_text.splitlines() if line.strip()]
+    if not lines:
+        return False
+    header_text = "\n".join(_normalize_text(line) for line in lines[:6])
+    if "notes to the financial statements" in header_text:
+        return False
+    return any(
+        marker in header_text
+        for marker in (
+            "2024 # 2024 2023",
+            "capital and reserves",
+            "analysis of cash, liquid funds and other listed investments",
+            "financing activities",
+            "2023 # 2023 2022",
+            "2022 # 2022 2021",
+            "2021 # 2021 2020",
+            "2020 # 2020 2019",
+            "2019 # 2019 2018",
+        )
+    )
 
 
 def _should_skip_line(normalized_line: str) -> bool:
@@ -203,6 +293,29 @@ def _page_section_bonus(metric_code: str, page_text: str) -> int:
 
 
 def _extract_numbers(line: str) -> list[Decimal]:
+    values = _all_numbers(line)
+    if len(values) >= 2:
+        return values[-2:]
+    return values
+
+
+def _extract_metric_values(line: str, matched_alias: str) -> list[Decimal]:
+    normalized_line = _normalize_text(line)
+    alias_index = normalized_line.find(matched_alias)
+    if alias_index == -1:
+        return _extract_numbers(line)
+
+    source_text = line[alias_index + len(matched_alias) :]
+    values = _all_numbers(source_text)
+    while len(values) > 2 and abs(values[0]) < 100:
+        values = values[1:]
+    values = _collapse_adjacent_duplicates(values)
+    if len(values) >= 2:
+        return values[:2]
+    return values
+
+
+def _all_numbers(line: str) -> list[Decimal]:
     values: list[Decimal] = []
     for token in NUMBER_PATTERN.findall(line):
         cleaned = token.replace("RMB", "").replace("HK$", "").replace("$", "").replace(",", "").replace("'", "")
@@ -217,6 +330,26 @@ def _extract_numbers(line: str) -> list[Decimal]:
             values.append(Decimal(cleaned) * sign)
         except Exception:
             continue
-    if len(values) >= 2:
-        return values[-2:]
     return values
+
+
+def _collapse_adjacent_duplicates(values: list[Decimal]) -> list[Decimal]:
+    collapsed: list[Decimal] = []
+    for value in values:
+        if collapsed and collapsed[-1] == value:
+            continue
+        collapsed.append(value)
+    return collapsed
+
+
+def _can_reuse_cached_extraction(record_path: Path, meta_path: Path, manifest: DocumentManifest) -> bool:
+    if not record_path.exists() or not meta_path.exists():
+        return False
+    try:
+        metadata = read_json(meta_path)
+    except json.JSONDecodeError:
+        return False
+    return (
+        metadata.get("extractor_version") == EXTRACTOR_VERSION
+        and metadata.get("file_signature") == manifest.metadata.get("file_signature")
+    )

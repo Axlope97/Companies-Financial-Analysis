@@ -14,7 +14,10 @@ def ensure_directory(path: Path) -> Path:
 
 def write_json(path: Path, payload: Any) -> Path:
     ensure_directory(path.parent)
-    path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+    content = json.dumps(payload, indent=2, ensure_ascii=False)
+    if path.exists() and path.read_text(encoding="utf-8") == content:
+        return path
+    path.write_text(content, encoding="utf-8")
     return path
 
 
@@ -24,7 +27,10 @@ def read_json(path: Path) -> Any:
 
 def write_dataframe_csv(df: pd.DataFrame, path: Path) -> Path:
     ensure_directory(path.parent)
-    df.to_csv(path, index=False)
+    content = df.to_csv(index=False)
+    if path.exists() and path.read_text(encoding="utf-8") == content:
+        return path
+    path.write_text(content, encoding="utf-8")
     return path
 
 

@@ -43,7 +43,7 @@ def compute_derived_metrics(
         return numerator.div(denominator.where(denominator != 0))
 
     if "revenue" in pivot:
-        pivot["revenue_growth"] = pivot.groupby("company_id")["revenue"].pct_change()
+        pivot["revenue_growth"] = pivot.groupby("company_id")["revenue"].pct_change(fill_method=None)
     if {"gross_profit", "revenue"}.issubset(pivot.columns):
         pivot["gross_margin"] = safe_div(pivot["gross_profit"], pivot["revenue"])
     if {"operating_income", "revenue"}.issubset(pivot.columns):

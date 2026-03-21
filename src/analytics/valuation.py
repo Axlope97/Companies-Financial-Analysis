@@ -27,6 +27,7 @@ def run_valuation(
     peer_multiples: pd.DataFrame,
     company_profiles: pd.DataFrame,
     fx_rates: pd.DataFrame,
+    observed_metrics_source: pd.DataFrame,
     output_dir: Path = CANONICAL_DIR,
 ) -> dict[str, pd.DataFrame]:
     market_metrics = compute_market_metrics(market_prices)
@@ -36,20 +37,29 @@ def run_valuation(
         empty = pd.DataFrame()
         write_dataframe_csv(empty, output_dir / "dcf_scenarios.csv")
         write_dataframe_csv(empty, output_dir / "multiple_valuations.csv")
+        write_dataframe_csv(empty, output_dir / "observed_valuation_metrics.csv")
         write_dataframe_csv(empty, output_dir / "target_price_ranges.csv")
-        return {"dcf": empty, "multiples": empty, "targets": empty}
+        return {"dcf": empty, "multiples": empty, "observed": empty, "targets": empty}
 
     financials_enriched = _attach_company_profiles(latest_financials, company_profiles)
     assumptions = _build_assumptions(financials_enriched, macro_rates)
+    observed = _observed_valuation_metrics(financials_enriched, market_metrics, fx_rates, observed_metrics_source)
     dcf = _dcf_scenarios(financials_enriched, assumptions)
     multiples = _multiple_scenarios(financials_enriched, peer_multiples)
     targets = _target_ranges(dcf, multiples, financials_enriched, fx_rates, market_metrics)
 
     write_dataframe_csv(dcf, output_dir / "dcf_scenarios.csv")
     write_dataframe_csv(multiples, output_dir / "multiple_valuations.csv")
+    write_dataframe_csv(observed, output_dir / "observed_valuation_metrics.csv")
     write_dataframe_csv(targets, output_dir / "target_price_ranges.csv")
     write_json(output_dir / "valuation_assumptions.json", assumptions.to_dict(orient="records"))
-    return {"dcf": dcf, "multiples": multiples, "targets": targets, "market_metrics": market_metrics}
+    return {
+        "dcf": dcf,
+        "multiples": multiples,
+        "observed": observed,
+        "targets": targets,
+        "market_metrics": market_metrics,
+    }
 
 
 def _select_valuation_base(derived_financials: pd.DataFrame) -> pd.DataFrame:
@@ -69,13 +79,18 @@ def _select_valuation_base(derived_financials: pd.DataFrame) -> pd.DataFrame:
 
 
 def _attach_company_profiles(financials: pd.DataFrame, company_profiles: pd.DataFrame) -> pd.DataFrame:
+    default_currency = (
+        financials["currency"].fillna("UNK")
+        if "currency" in financials.columns
+        else pd.Series(["UNK"] * len(financials), index=financials.index)
+    )
     if company_profiles.empty:
         return financials.assign(
             ticker=None,
             sector=None,
             industry=None,
-            reporting_currency="RMB",
-            quote_currency="RMB",
+            reporting_currency=default_currency,
+            quote_currency=default_currency,
         )
     profile_cols = [
         "company_id",
@@ -88,10 +103,13 @@ def _attach_company_profiles(financials: pd.DataFrame, company_profiles: pd.Data
     existing = [col for col in profile_cols if col in company_profiles.columns]
     merged = financials.merge(company_profiles[existing], on="company_id", how="left")
     if "reporting_currency" not in merged.columns:
-        merged["reporting_currency"] = "RMB"
+        merged["reporting_currency"] = default_currency
+    merged["reporting_currency"] = merged["reporting_currency"].replace("", pd.NA).fillna(default_currency)
     if "quote_currency" not in merged.columns:
         merged["quote_currency"] = merged["reporting_currency"]
-    merged["quote_currency"] = merged["quote_currency"].fillna(merged["reporting_currency"])
+    merged["quote_currency"] = (
+        merged["quote_currency"].replace("", pd.NA).fillna(merged["reporting_currency"])
+    )
     return merged
 
 
@@ -114,6 +132,124 @@ def _build_assumptions(financials: pd.DataFrame, macro_rates: pd.DataFrame) -> p
         df["cost_of_debt"] = DEFAULT_ASSUMPTIONS["cost_of_debt_fallback"]
     df["terminal_growth_rate"] = DEFAULT_ASSUMPTIONS["terminal_growth_rate"]
     return df
+
+
+def _observed_valuation_metrics(
+    financials: pd.DataFrame,
+    market_metrics: pd.DataFrame,
+    fx_rates: pd.DataFrame,
+    observed_metrics_source: pd.DataFrame,
+) -> pd.DataFrame:
+    if financials.empty:
+        return pd.DataFrame()
+
+    latest_market = (
+        market_metrics.sort_values("trading_date").groupby("ticker", as_index=False).tail(1)
+        if not market_metrics.empty and "ticker" in market_metrics.columns
+        else pd.DataFrame()
+    )
+    price_column = "adjusted_close" if "adjusted_close" in latest_market.columns else "close"
+    market_lookup = latest_market.set_index("ticker").to_dict(orient="index") if not latest_market.empty else {}
+    observed_lookup = {}
+    if not observed_metrics_source.empty:
+        observed = observed_metrics_source.copy()
+        if "as_of_date" in observed.columns:
+            observed["as_of_date"] = pd.to_datetime(observed["as_of_date"], errors="coerce")
+            observed = observed.sort_values("as_of_date")
+        if "ticker" in observed.columns:
+            observed_lookup = observed.groupby("ticker", dropna=False).tail(1).set_index("ticker").to_dict(orient="index")
+
+    results: list[dict[str, float | str | None]] = []
+    for _, row in financials.iterrows():
+        ticker = row.get("ticker")
+        market_row = market_lookup.get(ticker, {})
+        observed_row = observed_lookup.get(ticker, {})
+        current_price_quote = _safe_float(market_row.get(price_column))
+        reporting_currency = row.get("reporting_currency", "RMB")
+        quote_currency = row.get("quote_currency", reporting_currency)
+        fx_rate = _fx_rate(fx_rates, reporting_currency, quote_currency)
+        if current_price_quote is None:
+            current_price_quote = _safe_float(observed_row.get("current_price_quote"))
+        current_price_reporting = current_price_quote / fx_rate if current_price_quote and fx_rate else None
+
+        diluted_eps_reporting = _safe_float(row.get("diluted_eps"))
+        net_income_reporting = _safe_float(row.get("net_income"))
+        diluted_shares = (
+            net_income_reporting / diluted_eps_reporting
+            if diluted_eps_reporting not in (None, 0) and net_income_reporting is not None
+            else None
+        )
+        eps_quote = diluted_eps_reporting * fx_rate if diluted_eps_reporting is not None else None
+        market_cap_quote = (
+            current_price_quote * diluted_shares
+            if current_price_quote is not None and diluted_shares not in (None, 0)
+            else None
+        )
+        if market_cap_quote is None:
+            market_cap_quote = _safe_float(observed_row.get("market_cap_quote"))
+        market_cap_reporting = market_cap_quote / fx_rate if market_cap_quote is not None and fx_rate else None
+        total_debt = _safe_float(row.get("total_debt"))
+        cash = _safe_float(row.get("cash_and_equivalents"))
+        enterprise_value_reporting = (
+            market_cap_reporting + total_debt - cash
+            if market_cap_reporting is not None and total_debt is not None and cash is not None
+            else None
+        )
+        if enterprise_value_reporting is None:
+            enterprise_value_quote = _safe_float(observed_row.get("enterprise_value_quote"))
+            enterprise_value_reporting = enterprise_value_quote / fx_rate if enterprise_value_quote is not None and fx_rate else None
+        free_cash_flow_reporting = _safe_float(row.get("free_cash_flow_simple"))
+        shareholders_equity = _safe_float(row.get("shareholders_equity"))
+        operating_income = _safe_float(row.get("operating_income"))
+        ebitda = _safe_float(row.get("ebitda"))
+        if ebitda is None:
+            depreciation = _safe_float(row.get("depreciation_amortization")) or 0.0
+            ebitda = (operating_income + depreciation) if operating_income is not None else None
+
+        pe_observed = _safe_div(current_price_quote, eps_quote)
+        pb_observed = _safe_div(market_cap_reporting, shareholders_equity)
+        pfcf_observed = _safe_div(market_cap_reporting, free_cash_flow_reporting)
+        ev_ebitda_observed = _safe_div(enterprise_value_reporting, ebitda)
+        ev_ebit_observed = _safe_div(enterprise_value_reporting, operating_income)
+        ev_revenue_observed = _safe_div(enterprise_value_reporting, _safe_float(row.get("revenue")))
+        ev_fcf_observed = _safe_div(enterprise_value_reporting, free_cash_flow_reporting)
+
+        results.append(
+            {
+                "company_id": row["company_id"],
+                "ticker": ticker,
+                "fiscal_year": row.get("fiscal_year"),
+                "reporting_currency": reporting_currency,
+                "quote_currency": quote_currency,
+                "fx_rate_reporting_to_quote": fx_rate,
+                "current_price_quote": current_price_quote,
+                "current_price_reporting": current_price_reporting,
+                "eps_reporting": diluted_eps_reporting,
+                "eps_quote": eps_quote,
+                "diluted_shares": diluted_shares,
+                "market_cap_quote": market_cap_quote,
+                "market_cap_reporting": market_cap_reporting,
+                "enterprise_value_reporting": enterprise_value_reporting,
+                "pe_observed": pe_observed if pe_observed is not None else _safe_float(observed_row.get("pe_observed")),
+                "pb_observed": pb_observed if pb_observed is not None else _safe_float(observed_row.get("pb_observed")),
+                "pfcf_observed": pfcf_observed if pfcf_observed is not None else _safe_float(observed_row.get("pfcf_observed")),
+                "ev_ebitda_observed": (
+                    ev_ebitda_observed
+                    if ev_ebitda_observed is not None
+                    else _safe_float(observed_row.get("ev_ebitda_observed"))
+                ),
+                "ev_ebit_observed": (
+                    ev_ebit_observed if ev_ebit_observed is not None else _safe_float(observed_row.get("ev_ebit_observed"))
+                ),
+                "ev_revenue_observed": (
+                    ev_revenue_observed
+                    if ev_revenue_observed is not None
+                    else _safe_float(observed_row.get("ev_revenue_observed"))
+                ),
+                "ev_fcf_observed": ev_fcf_observed if ev_fcf_observed is not None else _safe_float(observed_row.get("ev_fcf_observed")),
+            }
+        )
+    return pd.DataFrame(results)
 
 
 def _dcf_scenarios(financials: pd.DataFrame, assumptions: pd.DataFrame) -> pd.DataFrame:
@@ -192,6 +328,7 @@ def _multiple_scenarios(financials: pd.DataFrame, peer_multiples: pd.DataFrame) 
         diluted_shares = net_income / diluted_eps if diluted_eps not in (0, None) else 1
         ebitda = float(row.get("ebitda", row.get("operating_income", 0) + row.get("depreciation_amortization", 0)) or 0)
         fcf = float(row.get("free_cash_flow_simple", 0) or 0)
+        net_debt = float(row.get("total_debt", 0) or 0) - float(row.get("cash_and_equivalents", 0) or 0)
         for multiple_type, scenarios in heuristics.items():
             for scenario, fallback_multiple in scenarios.items():
                 applied_multiple = float(sector_multiples.get(multiple_type, fallback_multiple))
@@ -199,14 +336,17 @@ def _multiple_scenarios(financials: pd.DataFrame, peer_multiples: pd.DataFrame) 
                     equity_value = net_income * applied_multiple
                     implied_price = equity_value / max(diluted_shares, 1)
                     base_value = diluted_eps
+                    implied_enterprise_value = None
                 elif multiple_type == "ev_ebitda":
-                    equity_value = ebitda * applied_multiple
+                    implied_enterprise_value = ebitda * applied_multiple
+                    equity_value = implied_enterprise_value - net_debt
                     implied_price = equity_value / max(diluted_shares, 1)
                     base_value = ebitda
                 else:
                     equity_value = fcf * applied_multiple
                     implied_price = equity_value / max(diluted_shares, 1)
                     base_value = fcf
+                    implied_enterprise_value = None
                 results.append(
                     {
                         "company_id": row["company_id"],
@@ -214,6 +354,7 @@ def _multiple_scenarios(financials: pd.DataFrame, peer_multiples: pd.DataFrame) 
                         "multiple_type": multiple_type,
                         "applied_multiple": applied_multiple,
                         "base_metric_value": base_value,
+                        "implied_enterprise_value": implied_enterprise_value,
                         "implied_equity_value": equity_value,
                         "implied_price_per_share": implied_price,
                     }
@@ -305,3 +446,15 @@ def _fx_rate(fx_rates: pd.DataFrame, base_currency: str, quote_currency: str) ->
         rate = float(latest["rate"].iloc[0])
         return 1 / rate if rate else 1.0
     return 1.0
+
+
+def _safe_float(value: object) -> float | None:
+    if value is None or pd.isna(value):
+        return None
+    return float(value)
+
+
+def _safe_div(numerator: float | None, denominator: float | None) -> float | None:
+    if numerator is None or denominator in (None, 0):
+        return None
+    return numerator / denominator

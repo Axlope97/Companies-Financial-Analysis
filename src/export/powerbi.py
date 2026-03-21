@@ -17,6 +17,7 @@ def export_powerbi_marts(
     macro_rates: pd.DataFrame,
     fx_rates: pd.DataFrame,
     peer_multiples: pd.DataFrame,
+    observed_valuation_metrics: pd.DataFrame,
     dcf_scenarios: pd.DataFrame,
     multiple_valuations: pd.DataFrame,
     target_prices: pd.DataFrame,
@@ -31,6 +32,9 @@ def export_powerbi_marts(
         "fact_macro_rates": write_dataframe_csv(macro_rates, output_dir / "fact_macro_rates.csv"),
         "fact_fx_rates": write_dataframe_csv(fx_rates, output_dir / "fact_fx_rates.csv"),
         "fact_peer_multiples": write_dataframe_csv(peer_multiples, output_dir / "fact_peer_multiples.csv"),
+        "fact_observed_valuation_metrics": write_dataframe_csv(
+            observed_valuation_metrics, output_dir / "fact_observed_valuation_metrics.csv"
+        ),
         "fact_dcf_scenarios": write_dataframe_csv(dcf_scenarios, output_dir / "fact_dcf_scenarios.csv"),
         "fact_multiple_valuations": write_dataframe_csv(
             multiple_valuations, output_dir / "fact_multiple_valuations.csv"

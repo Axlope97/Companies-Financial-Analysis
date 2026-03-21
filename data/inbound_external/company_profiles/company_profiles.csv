@@ -1,2 +1,3 @@
 company_id,company_name,ticker,exchange,isin,sector,industry,domicile_country,reporting_currency,quote_currency,benchmark_ticker,fiscal_year_end_month,active
 beh,Beijing Enterprises Holdings,0392.HK,HKEX,,Utilities,Multi-Utilities,China,RMB,HKD,^HSI,12,True
+ckh,CK Hutchison Holdings,0001.HK,HKEX,,Industrials,Conglomerates,Hong Kong,HKD,HKD,^HSI,12,True

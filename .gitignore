@@ -12,10 +12,12 @@ env/
 
 # Tooling caches
 .pytest_cache/
+pytest-cache-files-*/
 .mypy_cache/
 .ruff_cache/
 .coverage
 htmlcov/
+tests/.artifacts/
 
 # Notebooks
 .ipynb_checkpoints/

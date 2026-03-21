@@ -33,3 +33,15 @@ Skills propuestas para este proyecto:
 
 7. `powerbi-export`
    Exporta marts fact/dim para consumo en Power BI.
+
+8. `statement-location`
+   Localiza las páginas del annual report donde viven los estados financieros principales.
+
+9. `line-item-mapping`
+   Clasifica cada línea en una familia contable y separa métricas directas, agregadas y componentes.
+
+10. `metric-reconciliation`
+   Resuelve casos como `depreciation + amortization` frente a `depreciation_and_amortization`.
+
+11. `statement-export`
+   Publica los CSVs de estados financieros y el resumen de ejecución del workflow multiagente.

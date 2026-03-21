@@ -1,0 +1,3 @@
+company_id,ticker,as_of_date,current_price_quote,market_cap_quote,enterprise_value_quote,pe_observed,pb_observed,pfcf_observed,ev_ebitda_observed,ev_ebit_observed,ev_revenue_observed,ev_fcf_observed,source
+beh,0392.HK,2026-02-09,35.72,44840000000,114490000000,7.61,0.40,,9.01,13.59,1.21,-110.55,Stock Analysis HK quote snapshot
+ckh,0001.HK,2026-03-12,58.75,229990000000,548900000000,29.73,0.34,5.35,6.82,12.47,1.93,12.78,Stock Analysis HK quote snapshot
